@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 import style, common as C, model as M
 
 style.setup()
-OUT = sys.argv[1] if len(sys.argv) > 1 else "../manuscripts/paperA_ToN/figs"
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "out", "figs")
 RES = os.path.join(C.ROOT, "simulations", "campus", "results")
 os.makedirs(OUT, exist_ok=True)
 

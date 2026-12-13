@@ -14,3 +14,4 @@ simulations/*/results/*_decisions.csv
 simulations/*/results/*_applies.csv
 simulations/*/results/*_lifecycle.csv
 simulations/*/results/logs/
+paper_analysis/out/

@@ -5,7 +5,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SIM = os.path.join(ROOT, "simulations", sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in os.listdir(os.path.join(ROOT, "simulations")) else "campus")
 args = [a for a in sys.argv[1:] if a not in os.listdir(os.path.join(ROOT, "simulations"))]
 jobs = int(os.environ.get("JOBS", "11"))
-RUNNER = os.path.join(ROOT, "run_campus.sh") if SIM.endswith("campus") else os.path.join(ROOT, "run_5g.sh")
+RUNNER = os.path.join(ROOT, "run_campus.sh")
 
 def numruns(cfg):
     out = subprocess.run([RUNNER, cfg, "", "-q", "numruns"], capture_output=True, text=True).stdout

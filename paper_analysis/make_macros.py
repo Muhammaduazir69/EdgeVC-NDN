@@ -1,6 +1,6 @@
-"""Single source of truth for every number quoted in the two manuscripts.
+"""Single source of truth for every number quoted in the manuscript.
 
-Writes manuscripts/paperA_ToN/numbers.tex and manuscripts/paperB_Access/numbers.tex.
+Writes numbers.tex (default paper_analysis/out/numbers.tex, or the path given as argv[1]).
 Each macro is computed from unrounded data; a missing input yields "??" so that
 an incomplete campaign is visible in the PDF instead of a stale number."""
 import glob, os, re, sys
@@ -9,8 +9,8 @@ import pandas as pd
 import common as C, model as M
 
 ROOT = C.ROOT
-OUTA = os.path.join(ROOT, "manuscripts", "paperA_ToN", "numbers.tex")
-OUTB = os.path.join(ROOT, "manuscripts", "paperB_Access", "numbers.tex")
+OUTA = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "paper_analysis", "out", "numbers.tex")
+os.makedirs(os.path.dirname(OUTA), exist_ok=True)
 
 
 class Macros:
@@ -169,11 +169,11 @@ def paper_a():
         m.set("lamNet", lambda: float((rv.interests / (15 * (rv.t_end - rv.warmup))).mean()), "{:.2f}")
         # Records: sizes from the detailed logs.
         sizes = []
-        for f in glob.glob(os.path.join(ROOT, "simulations/campus/results/Revocation-*_interests.csv"))[:10]:
+        for f in sorted(glob.glob(os.path.join(ROOT, "simulations/campus/results/Revocation-*_interests.csv"))):
             I = pd.read_csv(f, usecols=["outcome", "plain_bytes"])
             sizes += list(I[I.outcome == 0].plain_bytes)
         full, comp = [], []
-        for f in glob.glob(os.path.join(ROOT, "simulations/campus/results/Revocation-*_interests.csv"))[:10]:
+        for f in sorted(glob.glob(os.path.join(ROOT, "simulations/campus/results/Revocation-*_interests.csv"))):
             I = pd.read_csv(f, usecols=["presentation", "interest_bytes", "attack"])
             I = I[I.attack == 0]
             full += list(I[I.presentation == 1].interest_bytes)
@@ -301,122 +301,6 @@ def paper_a():
     return m
 
 
-def paper_b():
-    m = Macros()
-    build_costs(m)
-    scale = safe_load("NrScale", "nr5g")
-    tag = {"DIDVC": "E", "ABAC": "A", "ABAC-cache": "Ac", "ABAC-cache-push": "Acp", "SCBAC": "B", "NDN": "N", "ABAC-par": "Ap"}
-    nmax = 60
-    m.set("nrNueMax", lambda: nmax, "{:d}")
-    if True:
-        for v, t in tag.items():
-            for n, w in [(60, ""), (10, "Ten"), (20, "Twenty"), (40, "Forty")]:
-                m.set("nrLat" + t + w, lambda v=v, n=n: mean_of(scale, v, "latency_mean", iv_nue=n) * 1e3, "{:.1f}")
-                m.set("nrPnf" + t + w, lambda v=v, n=n: mean_of(scale, v, "latency_p95", iv_nue=n) * 1e3, "{:.1f}")
-                m.set("nrDec" + t + w, lambda v=v, n=n: mean_of(scale, v, "decision_delay_mean", iv_nue=n) * 1e3, "{:.2f}")
-                m.set("nrOv" + t + w, lambda v=v, n=n: mean_of(scale, v, "ac_overhead_ratio", iv_nue=n) * 100, "{:.1f}")
-                m.set("nrAsr" + t + w, lambda v=v, n=n: mean_of(scale, v, "asr", iv_nue=n) * 100, "{:.2f}")
-                m.set("nrAda" + t + w, lambda v=v, n=n: mean_of(scale, v, "ada", iv_nue=n) * 100, "{:.2f}")
-                m.set("nrHit" + t + w, lambda v=v, n=n: mean_of(scale, v, "edge_cs_hit_ratio", iv_nue=n) * 100, "{:.1f}")
-                m.set("nrExp" + t + w, lambda v=v, n=n: mean_of(scale, v, "e2e_exposure_mean", iv_nue=n), "{:.2f}")
-        def rb_load():
-            import re as _re
-            vals = []
-            for r in scale[scale.iv_nue == 60].run.astype(int):
-                f = os.path.join(ROOT, "simulations/nr5g/results", f"NrScale-{r}.sca")
-                for line in open(f):
-                    mm = _re.match(r"scalar \S+ avgServedBlocksDl:mean\s+(\S+)", line)
-                    if mm: vals.append(float(mm.group(1)))
-            return max(vals)
-        m.set("nrRbMax", rb_load, "{:.1f}")
-        m.set("nrRunsB", lambda: len(glob.glob(os.path.join(ROOT, "simulations/nr5g/results/*_summary.csv"))), "{:,}")
-    atk = safe_load("NrAttack", "nr5g")
-    res = os.path.join(ROOT, "simulations/nr5g/results")
-    rows = []
-    if atk is not None:
-        for _, r in atk.iterrows():  # noqa
-            run = int(r.run)
-            I = pd.read_csv(os.path.join(res, f"NrAttack-{run}_interests.csv"))
-            D = pd.read_csv(os.path.join(res, f"NrAttack-{run}_decisions.csv"))
-            I = I[(I.attack == 1) & (I.t_send >= 20)]
-            rows.append(dict(variant=r.iv_variant, sent=len(I), delivered=int(((I.outcome == 0) & (I.decrypt_ok == 1)).sum()),
-                             granted=int((I.outcome == 0).sum()),
-                             maxcpu=D[D.attack == 1].modeled_cpu.max() if len(D[D.attack == 1]) else np.nan))
-    A = pd.DataFrame(rows, columns=["variant", "sent", "delivered", "granted", "maxcpu"])
-    Andn = A[A.variant == "NDN"]
-    A = A[A.variant != "NDN"]
-    if True:
-        m.set("atkTotal", lambda: int(A.sent.sum()), "{:,}")
-        m.set("atkDelivered", lambda: int(A.delivered.sum()), "{:d}")
-        m.set("atkGranted", lambda: int(A.granted.sum()), "{:d}")
-        m.set("atkNdnShare", lambda: Andn.granted.sum() / Andn.sent.sum() * 100, "{:.1f}")
-        m.set("atkMaxCpu", lambda: A[A.variant == "DIDVC"].maxcpu.max() * 1e6, "{:.0f}")
-        def pdpshare():
-            tot = rem = 0
-            for _, r in atk[atk.iv_variant == "ABAC"].iterrows():
-                D = pd.read_csv(os.path.join(res, f"NrAttack-{int(r.run)}_decisions.csv"))
-                D = D[(D.attack == 1) & (D.t >= 20)]
-                tot += len(D)
-                rem += int(((~D.verdict.isin([8, 12])) & (D.dc_hit == 0)).sum())   # replays and unsigned probes are caught locally
-            return rem / tot * 100
-        m.set("atkPdpShare", pdpshare, "{:.0f}")
-    bg = safe_load("NrBreakGlass", "nr5g")
-    if True:
-        for v, t in [("DIDVC", "E"), ("ABAC", "A"), ("SCBAC", "B")]:
-            m.set("bgsLat" + t, lambda v=v: mean_of(bg, v, "breakglass_scope_latency_mean") * 1e3, "{:.1f}")
-            m.set("bgsOk" + t, lambda v=v: bg[bg.iv_variant == v].breakglass_scope_ok.sum() / bg[bg.iv_variant == v].breakglass_scope_n.sum() * 100, "{:.1f}")
-            m.set("bgsN" + t, lambda v=v: mean_of(bg, v, "breakglass_scope_n"), "{:.0f}")
-            m.set("bguDen" + t, lambda v=v: bg[bg.iv_variant == v].breakglass_unqualified_denied.sum() / bg[bg.iv_variant == v].breakglass_unqualified_n.sum() * 100, "{:.1f}")
-            m.set("bguN" + t, lambda v=v: mean_of(bg, v, "breakglass_unqualified_n"), "{:.0f}")
-        m.set("auditRejected", lambda: int(bg[bg.iv_variant == "DIDVC"].audits_rejected.sum()), "{:d}")
-        m.set("auditsPerRun", lambda: mean_of(bg, "DIDVC", "audits_received"), "{:.0f}")
-    nd = safe_load("NrDistance", "nr5g")
-    if True:
-        for v, t in [("DIDVC", "E"), ("ABAC", "A"), ("ABAC-par", "Ap"), ("ABAC-cache-push", "Acp"), ("SCBAC", "B")]:
-            for dc, w in [(0.5, "Half"), (1, "One"), (2, "Two"), (5, "Five")]:
-                m.set("ndLat" + t + w, lambda v=v, dc=dc: mean_of(nd, v, "latency_mean", iv_dc=dc) * 1e3, "{:.1f}")
-        from scipy import stats
-        def pairs(df, a, b, **kw):
-            sel = lambda v: df[(df.iv_variant == v) & np.logical_and.reduce([df[k] == x for k, x in kw.items()] or [True])]
-            A_ = sel(a).sort_values("repetition").latency_mean.values
-            B_ = sel(b).sort_values("repetition").latency_mean.values
-            return A_, B_
-        def gap(df, **kw):
-            A_, B_ = pairs(df, "ABAC-par", "DIDVC", **kw)
-            return (A_ - B_) * 1e3
-        m.set("nrGapApMs", lambda: gap(scale, iv_nue=60).mean(), "{:.2f}")
-        m.set("nrGapApP", lambda: stats.ttest_rel(*pairs(scale, "ABAC-par", "DIDVC", iv_nue=60)).pvalue, "{:.1e}")
-        m.set("ndGapApMax", lambda: max(gap(nd, iv_dc=d).mean() for d in [0.5, 1, 2, 5]), "{:.1f}")
-        m.set("ndGapApMin", lambda: min(gap(nd, iv_dc=d).mean() for d in [0.5, 1, 2, 5]), "{:.1f}")
-    pdd = safe_load("NrPad", "nr5g")
-    if True:
-        for v, t in [("NDN", "N"), ("NDN-padded", "Np"), ("DIDVC", "E")]:
-            m.set("padLat" + t, lambda v=v: mean_of(pdd, v, "latency_mean") * 1e3, "{:.1f}")
-        m.set("padShare", lambda: (mean_of(pdd, "NDN-padded", "latency_mean") - mean_of(pdd, "NDN", "latency_mean")) /
-              (mean_of(pdd, "DIDVC", "latency_mean") - mean_of(pdd, "NDN", "latency_mean")) * 100, "{:.0f}")
-    if True:
-        m.set("auditLatMs", lambda: mean_of(bg, "DIDVC", "audit_latency_mean") * 1e3, "{:.1f}")
-        for v, t in [("DIDVC", "E"), ("ABAC", "A"), ("SCBAC", "B")]:
-            m.set("bgLat" + t, lambda v=v: mean_of(bg, v, "breakglass_latency_mean") * 1e3, "{:.1f}")
-            m.set("bgNorm" + t, lambda v=v: mean_of(bg, v, "latency_normal_mean") * 1e3, "{:.1f}")
-            m.set("bgOk" + t, lambda v=v: (bg[bg.iv_variant == v].breakglass_ok.sum() / bg[bg.iv_variant == v].breakglass_n.sum()) * 100, "{:.1f}")
-        m.set("auditCover", lambda: bg[bg.iv_variant == "DIDVC"].audits_received.sum() / bg[bg.iv_variant == "DIDVC"].audits_sent.sum() * 100, "{:.1f}")
-    rb = safe_load("NrRevocationBurst", "nr5g")
-    if True:
-        for v, t in [("DIDVC", "E"), ("ABAC", "A"), ("ABAC-cache", "Ac"), ("ABAC-cache-push", "Acp"), ("SCBAC", "B")]:
-            m.set("rbExp" + t, lambda v=v: mean_of(rb, v, "e2e_exposure_mean"), "{:.2f}")
-            m.set("rbInact" + t, lambda v=v: mean_of(rb, v, "inactive_delivered"), "{:.1f}")
-            m.set("rbConv" + t, lambda v=v: mean_of(rb, v, "convergence_max") * 1e3, "{:.1f}")
-    dv = safe_load("NrDevice", "nr5g")
-    if True:
-        for v, t in [("DIDVC", "E"), ("ABAC", "A")]:
-            for d_, w in [(1, "One"), (4, "Four"), (10, "Ten")]:
-                m.set("dev" + t + w, lambda v=v, d_=d_: mean_of(dv, v, "latency_mean", iv_dev=d_) * 1e3, "{:.1f}")
-    m.write(OUTB)
-    return m
-
-
 if __name__ == "__main__":
-    a = paper_a(); b = paper_b()
+    a = paper_a()
     print("A:", sum(1 for v in a.d.values() if v != "??"), "of", len(a.d), "set")
-    print("B:", sum(1 for v in b.d.values() if v != "??"), "of", len(b.d), "set")

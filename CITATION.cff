@@ -9,13 +9,12 @@ authors:
     email: muhammaduzairr69@gmail.com
 repository-code: "https://github.com/Muhammaduazir69/EdgeVC-NDN"
 license: MIT
-version: "1.0.0"
-date-released: "2026-10-28"
+version: "1.1.0"
+date-released: "2026-12-14"
 keywords:
   - Named Data Networking
   - verifiable credentials
   - access control
   - revocation
   - proxy re-encryption
-  - 5G NR
   - OMNeT++

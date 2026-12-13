@@ -3,7 +3,9 @@ import os
 import numpy as np
 import common as C, model as M, style
 
-OUT = os.path.join(C.ROOT, "manuscripts", "paperA_ToN")
+import sys
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
+os.makedirs(OUT, exist_ok=True)
 ORDER = ["DIDVC", "DIDVC-full", "DIDVC-producer", "DIDVC-key", "ABAC", "ABAC-par", "ABAC-cache", "ABAC-cache-push",
          "ABAC-cache-push-par", "SCBAC", "SCBAC-cache", "SCBAC-cache-push", "NDN"]
 
@@ -42,7 +44,7 @@ def tab_main():
             "--" if v == "NDN" else fmt(em, eh, 2),
             f"{ab:,.0f}", f"{ov * 100:.1f}", ("--" if v.endswith("-par") else f"{hit * 100:.1f}")]) + " \\\\")
     body = "\n".join(rows)
-    tex = r"""\begin{table*}[!t]
+    tex = r"""\begin{sidewaystable}
 \centering
 \caption{Baseline Comparison on the Campus (Mean over Ten Replications; $\pm$ Gives the 95\% Confidence Interval)}
 \label{tab:main}
@@ -55,7 +57,7 @@ Design & Latency (ms) & p95 (ms) & Decision (ms) & ASR (\%) & ADA (\%) & Exposur
 """ + body + r"""
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{sidewaystable}
 """
     open(os.path.join(OUT, "tab_main.tex"), "w").write(tex)
 
