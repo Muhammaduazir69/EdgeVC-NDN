@@ -21,7 +21,7 @@ EdgeVC lets the NDN edge router verify W3C Verifiable Credentials and `did:self`
 
 ## Full dataset (Figshare)
 
-Per-request logs (Interests, decisions, status applies, credential lifecycle), the OMNeT++ scalar files, console logs and the screenshots are archived as a separate dataset on Figshare (EdgeVC-NDN dataset; the DOI is listed here once the record is public). Each archive keeps the repository paths, so unzipping it at the repository root places every file where the scripts expect it.
+Per-request logs (Interests, decisions, status applies, credential lifecycle), the OMNeT++ scalar files, console logs and the screenshots are archived as a separate dataset on Figshare (EdgeVC-NDN dataset, https://doi.org/10.6084/m9.figshare.35308903). Each archive keeps the repository paths, so unzipping it at the repository root places every file where the scripts expect it.
 
 | Archive | Contents |
 |---|---|
